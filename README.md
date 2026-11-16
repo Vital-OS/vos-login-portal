@@ -14,4 +14,6 @@ npm ci
 npm run dev
 ```
 
-`npm run check` prüft TypeScript. `npm run build` erstellt einen lokalen Build in diesem Ordner unter `dist/`. Der Build ist für lokale Vorschauen gedacht. Der private Onlinezugriff wird von der bereitgestellten Site geregelt.
+`npm run check` prüft TypeScript. `npm run build` erstellt einen lokalen Build in diesem Ordner unter `dist/`. Der Build ist für lokale Vorschauen gedacht.
+
+Dieser Prototyp wird nicht nach GitHub Pages oder Firebase deployed. Beides wäre öffentlich. Der bisherige private Onlinezugriff liegt bei der ChatGPT-Site und folgt diesem Git-Stand nicht.
