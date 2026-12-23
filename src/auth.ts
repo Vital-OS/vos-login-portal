@@ -23,7 +23,9 @@ export type { User };
 export const watchUser = (cb: (user: User | null) => void) => onAuthStateChanged(auth, cb);
 getRedirectResult(auth).catch(() => {});
 
-// Wie die VitalOS-Shell: Popup, bei iOS/installierter PWA oder blockiertem Popup per Redirect.
+// Popup ist der Standard. Redirect nur auf iOS/installierter PWA, wo Popups nicht gehen.
+// Ein Redirect-Fallback bei blockiertem Popup scheitert in Firefox/Safari (geteilter Speicher
+// zwischen Login-Domain und firebaseapp.com): "missing initial state". Dort Fehler anzeigen.
 const needsRedirect = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   window.matchMedia("(display-mode: standalone)").matches ||
@@ -31,11 +33,6 @@ const needsRedirect = () =>
 
 export async function loginWithGoogle() {
   if (needsRedirect()) return signInWithRedirect(auth, provider);
-  try {
-    return await signInWithPopup(auth, provider);
-  } catch (e) {
-    if ((e as { code?: string }).code === "auth/popup-blocked") return signInWithRedirect(auth, provider);
-    throw e;
-  }
+  return signInWithPopup(auth, provider);
 }
 export const logout = () => signOut(auth);
