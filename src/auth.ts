@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import {
-  GoogleAuthProvider, browserLocalPersistence, getAuth, onAuthStateChanged, setPersistence,
+  GoogleAuthProvider, browserLocalPersistence, browserPopupRedirectResolver, initializeAuth, onAuthStateChanged,
   getRedirectResult, signInWithPopup, signInWithRedirect, signOut, type User,
 } from "firebase/auth";
 
@@ -15,8 +15,12 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-setPersistence(auth, browserLocalPersistence).catch(() => {});
+// popupRedirectResolver hier setzen: das Auth-iframe lädt sofort, nicht erst beim Klick.
+// Sonst öffnet Firebase das Popup asynchron und Firefox blockiert es.
+const auth = initializeAuth(app, {
+  persistence: browserLocalPersistence,
+  popupRedirectResolver: browserPopupRedirectResolver,
+});
 const provider = new GoogleAuthProvider();
 
 export type { User };
