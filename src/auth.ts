@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { doc, getDoc, getFirestore } from "firebase/firestore";
 import {
   GoogleAuthProvider, browserLocalPersistence, browserPopupRedirectResolver, initializeAuth, onAuthStateChanged,
   getRedirectResult, signInWithPopup, signInWithRedirect, signOut, type User,
@@ -40,3 +41,16 @@ export async function loginWithGoogle() {
   return signInWithPopup(auth, provider);
 }
 export const logout = () => signOut(auth);
+
+// Coach-Rolle wie in den Firestore-Regeln (isCoach): Custom Claim "coach" ODER roles/{uid}.role == "coach".
+// Die eigene Rolle ist lesbar; ohne Treffer oder bei Fehler gilt: Athlet.
+export async function isCoach(user: User): Promise<boolean> {
+  try {
+    const token = await user.getIdTokenResult();
+    if (token.claims.coach === true) return true;
+    const snap = await getDoc(doc(getFirestore(app), "roles", user.uid));
+    return snap.exists() && snap.data().role === "coach";
+  } catch {
+    return false;
+  }
+}
