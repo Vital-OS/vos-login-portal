@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
-import { isCoach, loginWithGoogle, logout, type User } from "./auth";
+import { getRole, loginWithGoogle, logout, type Role, type User } from "./auth";
 
 const messages: Record<string, string> = {
   "auth/popup-closed-by-user": "Das Anmeldefenster wurde geschlossen.",
@@ -9,8 +9,8 @@ const messages: Record<string, string> = {
   "auth/network-request-failed": "Keine Verbindung. Prüfe dein Netz und versuche es erneut.",
 };
 
-const targetFor = (coach: boolean) =>
-  coach
+const targetFor = (role: Role) =>
+  role === "coach"
     ? { name: "CoachDeck", url: "https://coach.vitalos.at" }
     : { name: "Athletenportal", url: "https://athlet.vitalos.at" };
 
@@ -32,31 +32,32 @@ export default function LoginPanel({ user, ready }: { user: User | null; ready: 
   }
 
   const stay = new URLSearchParams(location.search).has("bleiben");
-  const [coach, setCoach] = useState<boolean | null>(null);
+  const [role, setRole] = useState<Role | undefined>(undefined);
   useEffect(() => {
-    setCoach(null);
+    setRole(undefined);
     if (!user) return;
     let alive = true;
-    isCoach(user).then((c) => alive && setCoach(c));
+    getRole(user).then((r) => alive && setRole(r));
     return () => { alive = false; };
   }, [user]);
   useEffect(() => {
-    if (coach === null || stay) return;
-    const t = setTimeout(() => location.assign(targetFor(coach).url), 1200);
+    if (!role || stay) return;
+    const t = setTimeout(() => location.assign(targetFor(role).url), 1200);
     return () => clearTimeout(t);
-  }, [coach, stay]);
+  }, [role, stay]);
 
   if (user) {
-    const target = targetFor(coach === true);
+    const target = targetFor(role ?? null);
     return (
       <aside className="login-rail" aria-label="Konto">
         <div className="login-card signed-in">
           {user.photoURL && <img src={user.photoURL} alt="" width={44} height={44} referrerPolicy="no-referrer" />}
           <strong>{user.displayName ?? "Angemeldet"}</strong>
           <span>{user.email}</span>
-          {coach === null ? <small>Rolle wird geprüft …</small> : <>
+          {role === undefined ? <small>Rolle wird geprüft …</small> : <>
             <a className="login-google" href={target.url}>Weiter zu {target.name}</a>
-            {!stay && <small>Du wirst gleich weitergeleitet …</small>}
+            {role && !stay && <small>Du wirst gleich weitergeleitet …</small>}
+            {role === null && <small>Dein Konto ist noch nicht als Klient oder Coach freigeschaltet. Frag deinen Coach.</small>}
           </>}
           <button type="button" className="login-secondary" onClick={() => void logout()}><LogOut /> Abmelden</button>
         </div>
