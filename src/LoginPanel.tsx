@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
 import { loginWithGoogle, logout, type User } from "./auth";
 
@@ -8,6 +8,14 @@ const messages: Record<string, string> = {
   "auth/unauthorized-domain": "Diese Domain ist für die Anmeldung noch nicht freigegeben.",
   "auth/network-request-failed": "Keine Verbindung. Prüfe dein Netz und versuche es erneut.",
 };
+
+// Rolle: Coach-E-Mails (VITE_COACH_EMAILS, kommagetrennt) gehen zu CoachDeck, alle anderen zum Athletenportal.
+const COACH_EMAILS = (import.meta.env.VITE_COACH_EMAILS ?? "nimmsel23@gmail.com")
+  .split(",").map((e: string) => e.trim().toLowerCase()).filter(Boolean);
+const targetFor = (user: User) =>
+  COACH_EMAILS.includes((user.email ?? "").toLowerCase())
+    ? { name: "CoachDeck", url: "https://coach.vitalos.at" }
+    : { name: "Athletenportal", url: "https://athlet.vitalos.at" };
 
 export default function LoginPanel({ user, ready }: { user: User | null; ready: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -26,13 +34,23 @@ export default function LoginPanel({ user, ready }: { user: User | null; ready: 
     }
   }
 
+  const stay = new URLSearchParams(location.search).has("bleiben");
+  useEffect(() => {
+    if (!user || stay) return;
+    const t = setTimeout(() => location.assign(targetFor(user).url), 1200);
+    return () => clearTimeout(t);
+  }, [user, stay]);
+
   if (user) {
+    const target = targetFor(user);
     return (
       <aside className="login-rail" aria-label="Konto">
         <div className="login-card signed-in">
           {user.photoURL && <img src={user.photoURL} alt="" width={44} height={44} referrerPolicy="no-referrer" />}
           <strong>{user.displayName ?? "Angemeldet"}</strong>
           <span>{user.email}</span>
+          <a className="login-google" href={target.url}>Weiter zu {target.name}</a>
+          {!stay && <small>Du wirst gleich weitergeleitet …</small>}
           <button type="button" className="login-secondary" onClick={() => void logout()}><LogOut /> Abmelden</button>
         </div>
       </aside>
