@@ -8,9 +8,19 @@ import {
   appendEntry, classify, getTags, getWeek, parseTagInput, readEntries, skillIds,
   skills, STORAGE_KEY, TAG_LIMIT, type Entry, type Overrides, type Skill,
 } from "./journal";
+import { watchUser, type User } from "./auth";
+import LoginPanel from "./LoginPanel";
 
 const skillIcons = { journal: BookOpen, fitness: Dumbbell, nutrition: Utensils, relax: Leaf, habits: CircleCheck, planner: CalendarDays };
 const example = "Heute 45 Minuten trainiert +fitness. Mittags Gemüse mit Reis gegessen. Danach zehn Minuten Pause gemacht. Morgen möchte ich den Trainingsplan aktualisieren.";
+function demoEntry(id: string, daysAgo: number, text: string, tags: string[]): Entry {
+  return { id, text, tags, assignments: classify(text, tags, true, {}), smartWeek: daysAgo === 0 ? "demo" : null, createdAt: new Date(Date.now() - daysAgo * 864e5).toISOString() };
+}
+const demoEntries: Entry[] = [
+  demoEntry("demo-1", 0, "Nach der Schicht zwölf Minuten zu Fuß heimgegangen. Das hat mir gutgetan. +fitness", ["fitness"]),
+  demoEntry("demo-2", 1, "Mittags Gemüse mit Reis gegessen und danach zehn Minuten Pause gemacht.", []),
+  demoEntry("demo-3", 3, "Morgen den Trainingsplan aktualisieren und den Termin eintragen.", []),
+];
 const dateLabel = new Intl.DateTimeFormat("de-AT", { dateStyle: "full", timeZone: "Europe/Vienna" });
 const entryDate = new Intl.DateTimeFormat("de-AT", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Vienna" });
 
@@ -20,7 +30,11 @@ export default function VitalOS() {
   const [manualTags, setManualTags] = useState<string[]>([]);
   const [overrides, setOverrides] = useState<Overrides>({});
   const [smartPreview, setSmartPreview] = useState(false);
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [stored, setEntries] = useState<Entry[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const preview = !user;
+  const entries = preview ? demoEntries : stored;
   const [clock, setClock] = useState<Date | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [tagError, setTagError] = useState("");
@@ -29,6 +43,8 @@ export default function VitalOS() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const editor = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => watchUser((next) => { setUser(next); setAuthReady(true); }), []);
 
   useEffect(() => {
     function sync() {
@@ -57,7 +73,7 @@ export default function VitalOS() {
   }, []);
 
   const week = clock && getWeek(clock);
-  const used = Boolean(week && entries.some((entry) => entry.smartWeek === week.key));
+  const used = Boolean(!preview && week && entries.some((entry) => entry.smartWeek === week.key));
   const hasText = Boolean(text.trim());
   const smart = smartPreview && !used;
   const tags = getTags(text, manualTags);
@@ -84,6 +100,10 @@ export default function VitalOS() {
   }
 
   async function save(asSmartLog: boolean) {
+    if (preview) {
+      setFeedback({ text: "Das ist eine Vorschau. Melde dich rechts an, um Einträge zu speichern.", error: true });
+      return;
+    }
     if (!hasText || !clock || storageError || savingRef.current) return;
     const pendingTags = tagInput.trim() ? parseTagInput(tagInput) : [];
     if (!pendingTags) {
@@ -142,7 +162,7 @@ export default function VitalOS() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${preview ? " is-preview" : ""}`}>
       <a className="skip-link" href="#smart-logging">Zur Eingabe springen</a>
       <aside className="sidebar">
         <a className="brand" href="#smart-logging">
@@ -181,7 +201,7 @@ export default function VitalOS() {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumbs"><span>Arbeitsbereich</span><span aria-hidden="true">/</span><strong>Smart Logging</strong></div>
-          <span className="private-badge"><LockKeyhole /> Privat</span>
+          <span className="private-badge"><LockKeyhole /> {preview ? "Vorschau" : "Privat"}</span>
         </header>
 
         <main className="workspace" id="smart-logging">
@@ -336,6 +356,7 @@ export default function VitalOS() {
           </footer>
         </main>
       </div>
+      <LoginPanel user={user} ready={authReady} />
     </div>
   );
 }
