@@ -42,16 +42,19 @@ export async function loginWithGoogle() {
 }
 export const logout = () => signOut(auth);
 
-// Rolle wie in den Firestore-Regeln: Custom Claim "coach" ODER roles/{uid}.role ("coach" | "client").
-// Die eigene Rolle ist lesbar. Ohne Eintrag oder bei Fehler: null (kein Klient freigeschaltet).
+// Rolle wie in der Coach-App: Coach = Custom Claim "coach" ODER roles/{uid}.role == "coach";
+// Klient = fitness/{uid}/profile/metadata.clientStatus == "client" (vom Coach im Klienten-Panel gesetzt).
+// Das eigene Profil ist lesbar. Ohne Treffer oder bei Fehler: null.
 export type Role = "coach" | "client" | null;
 export async function getRole(user: User): Promise<Role> {
   try {
     const token = await user.getIdTokenResult();
     if (token.claims.coach === true) return "coach";
-    const snap = await getDoc(doc(getFirestore(app), "roles", user.uid));
-    const role = snap.exists() ? snap.data().role : null;
-    return role === "coach" || role === "client" ? role : null;
+    const db = getFirestore(app);
+    const roleSnap = await getDoc(doc(db, "roles", user.uid));
+    if (roleSnap.exists() && roleSnap.data().role === "coach") return "coach";
+    const profile = await getDoc(doc(db, "fitness", user.uid, "profile", "metadata"));
+    return profile.exists() && profile.data().clientStatus === "client" ? "client" : null;
   } catch {
     return null;
   }
