@@ -42,14 +42,33 @@ export async function loginWithGoogle() {
 }
 export const logout = () => signOut(auth);
 
-// Rolle wie in der Coach-App: Coach = Custom Claim "coach" ODER roles/{uid}.role == "coach";
-// Klient = fitness/{uid}/profile/metadata.clientStatus == "client" (vom Coach im Klienten-Panel gesetzt).
+// Rolle: Identity Bridge (coach-api) setzt Custom Claims; bei Fehler gilt der Firestore-Weg wie in der Coach-App:
+// Coach = Claim "coach" ODER roles/{uid}.role == "coach"; Klient = fitness/{uid}/profile/metadata.clientStatus == "client".
 // Das eigene Profil ist lesbar. Ohne Treffer oder bei Fehler: null.
 export type Role = "coach" | "client" | null;
+const COACH_API = import.meta.env.VITE_COACH_API ?? "https://coach-api-842575255284.europe-west4.run.app";
+
+async function refreshViaBridge(user: User): Promise<boolean> {
+  try {
+    const res = await fetch(`${COACH_API}/api/auth/role`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+    });
+    if (!res.ok) return false;
+    const { claimsUpdated } = await res.json();
+    if (claimsUpdated) await user.getIdToken(true);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getRole(user: User): Promise<Role> {
+  await refreshViaBridge(user);
   try {
     const token = await user.getIdTokenResult();
-    if (token.claims.coach === true) return "coach";
+    if (token.claims.coach === true || token.claims.role === "coach") return "coach";
+    if (token.claims.role === "client") return "client";
     const db = getFirestore(app);
     const roleSnap = await getDoc(doc(db, "roles", user.uid));
     if (roleSnap.exists() && roleSnap.data().role === "coach") return "coach";
